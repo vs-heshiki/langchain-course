@@ -1,41 +1,44 @@
+from typing import List
+
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.messages import HumanMessage
 from langchain.tools import tool
 from langchain_openai import ChatOpenAI
-from tavily import TavilyClient
+from langchain_tavily import TavilySearch
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
-tavily_client = TavilyClient()
 
-@tool
-def search(query: str) -> str:
-    """
-    Tool that searchs over internet
-
-    Args:
-        query (str): The query to serch for
-
-    Returns:
-        The search result
-    """
-    print(f"Searching for {query}")
-    return tavily_client.search(query=query) # type: ignore
-
+class Source(BaseModel):
+    """Schema for a source used by the agent"""
+    
+    url:str = Field(description="The URL of the source")
+    
+class AgentResponse(BaseModel): 
+    """Schema for agent response with anwser and sources"""
+    
+    answer:str = Field(description="The agent's anwser to the query")
+    sources: List[Source] = Field(default_factory=List, description="List of sources used to generate the answer")
 
 llm = ChatOpenAI(model="gpt-6-luna")
-tools = [search]
-agent = create_agent(model=llm, tools=tools)
-
+tools = [TavilySearch()]
+agent = create_agent(model=llm, tools=tools, response_format=AgentResponse)
 
 def main():
     print("Hello from langchain-course!")
     result = agent.invoke(
-        {"messages": [HumanMessage(content="What is the weather in Tokyo")]}
+        {
+            "messages": [
+                HumanMessage(
+                    content="search for 3 job postings for an ai engineer using langchain in the Sao Paulo on linkedin and list their details?"
+                )
+            ]
+        }
     )
     print(result)
 
+
 if __name__ == "__main__":
     main()
- 
